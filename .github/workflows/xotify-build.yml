@@ -1,0 +1,76 @@
+name: XOTIFY para Windows
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'assets/skins/*.wsz'
+      - 'assets/skins/*.wmz'
+  workflow_dispatch:
+    inputs:
+      rebuild_skins:
+        description: Regenerar las skins integradas
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xotify-portable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+      CMAKE_GENERATOR: Ninja
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Herramientas y dependencias nativas
+        shell: pwsh
+        run: |
+          rustup show active-toolchain
+          vcpkg install glew:x64-windows-static
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: msvc-v${{ env.VCToolsVersion }}
+      - name: Regenerar las skins integradas
+        if: github.event_name == 'push' || inputs.rebuild_skins
+        shell: pwsh
+        run: |
+          cargo run --locked --release --example default_skin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --locked --release --example ribbon_skin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' || inputs.rebuild_skins
+        with:
+          name: XOTIFY-skins
+          path: |
+            assets/skins/xotify.wsz
+            assets/skins/xotify-ribbon.wmz
+            assets/skins/xotify-wide.wmz
+          if-no-files-found: error
+      - name: Compilar y verificar el ejecutable
+        shell: pwsh
+        run: |
+          cargo build --locked --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          target\release\xotify.exe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preparar la edición portátil
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist\XOTIFY -Force | Out-Null
+          Copy-Item target\release\xotify.exe, packaging\xotify-portable.txt, README.md, LICENSE dist\XOTIFY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: XOTIFY-Windows-x64
+          path: dist/XOTIFY/
+          if-no-files-found: error

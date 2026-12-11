@@ -1,0 +1,21 @@
+cask "xotify" do
+  version "@VERSION@"
+  sha256 "@MACOS_SHA256@"
+
+  url "https://github.com/b1zku1t/XOTIFY/releases/download/v#{version}/xotify-v#{version}-macos-universal.dmg"
+  name "XOTIFY"
+  desc "Native Spotify client"
+  homepage "https://github.com/b1zku1t/XOTIFY"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  app "XOTIFY.app"
+
+  zap trash: [
+    "~/Library/Application Support/io.github.b1zku1t.XOTIFY",
+    "~/Library/Caches/io.github.b1zku1t.XOTIFY",
+  ]
+end
